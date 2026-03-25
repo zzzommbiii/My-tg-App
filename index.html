@@ -1,0 +1,1271 @@
+import { useState, useEffect, useReducer, useCallback, useRef } from "react";
+
+// ═══════════════════════════════════════════════════════════════
+// MONOLITH v4 — PORTALS-STYLE DESIGN
+// Dark glassmorphism · Gold & Teal accents · Russian UI
+// ═══════════════════════════════════════════════════════════════
+
+const C = {
+  // Backgrounds
+  bg:        "#0C0C14",
+  bgDeep:    "#08080F",
+  glass:     "rgba(255,255,255,0.04)",
+  glassMid:  "rgba(255,255,255,0.07)",
+  glassHigh: "rgba(255,255,255,0.11)",
+
+  // Borders
+  border:    "rgba(255,255,255,0.07)",
+  borderMid: "rgba(255,255,255,0.12)",
+  borderHi:  "rgba(255,255,255,0.18)",
+
+  // Brand palette
+  gold:      "#C8963E",
+  goldL:     "#E8B86D",
+  goldD:     "#9A6F28",
+  goldGrad:  "linear-gradient(135deg, #C8963E 0%, #E8C97A 50%, #C8963E 100%)",
+  goldGlow:  "rgba(200,150,62,0.25)",
+
+  teal:      "#4ECDC4",
+  tealL:     "#7FE8E2",
+  tealD:     "#2BA8A0",
+  tealGrad:  "linear-gradient(135deg, #2BA8A0 0%, #4ECDC4 100%)",
+  tealGlow:  "rgba(78,205,196,0.2)",
+
+  // Mesh gradients (background blobs)
+  blob1:     "radial-gradient(ellipse at 20% 20%, rgba(200,150,62,0.12) 0%, transparent 60%)",
+  blob2:     "radial-gradient(ellipse at 80% 80%, rgba(78,205,196,0.10) 0%, transparent 60%)",
+  blob3:     "radial-gradient(ellipse at 60% 10%, rgba(138,92,246,0.07) 0%, transparent 50%)",
+
+  // Text
+  textPri:   "#F0EDE8",
+  textSec:   "rgba(240,237,232,0.55)",
+  textMut:   "rgba(240,237,232,0.28)",
+  textGold:  "#E8B86D",
+  textTeal:  "#4ECDC4",
+
+  // Status
+  red:       "#FF4D6A",
+  green:     "#4CAF80",
+  purple:    "#8A5CF7",
+
+  r:    "16px",
+  rLg:  "22px",
+  rXl:  "28px",
+  rPill:"999px",
+};
+
+// ── Monolith Logo SVG (renders the actual brand mark) ──────────
+function MonolithLogo({ size = 36, glow = false }) {
+  return (
+    <div style={{ position: "relative", width: size, height: size * 1.15, flexShrink: 0 }}>
+      {glow && (
+        <div style={{
+          position:  "absolute",
+          inset:     "-30%",
+          borderRadius:"50%",
+          background:`radial-gradient(ellipse, ${C.goldGlow} 0%, transparent 70%)`,
+          filter:    "blur(12px)",
+          pointerEvents:"none",
+        }} />
+      )}
+      <svg viewBox="0 0 100 115" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: "100%", height: "100%" }}>
+        <defs>
+          <linearGradient id="prism" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%"   stopColor="#B8D4E8" stopOpacity="0.9" />
+            <stop offset="40%"  stopColor="#E8D4C0" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#94B8CC" stopOpacity="0.8" />
+          </linearGradient>
+          <linearGradient id="gold1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%"   stopColor="#C8963E" />
+            <stop offset="50%"  stopColor="#E8C97A" />
+            <stop offset="100%" stopColor="#9A6F28" />
+          </linearGradient>
+          <linearGradient id="gold2" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%"   stopColor="#D4A855" />
+            <stop offset="100%" stopColor="#8A6020" />
+          </linearGradient>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="1.5" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        {/* Glass prism top */}
+        <path d="M50 4 L90 62 L10 62 Z" fill="url(#prism)" filter="url(#glow)" opacity="0.92"/>
+        <path d="M50 4 L90 62 L10 62 Z" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="0.8"/>
+        {/* Gold petal left */}
+        <ellipse cx="28" cy="82" rx="24" ry="11" transform="rotate(-35 28 82)" fill="url(#gold1)"/>
+        {/* Gold petal right */}
+        <ellipse cx="72" cy="82" rx="24" ry="11" transform="rotate(35 72 82)" fill="url(#gold2)"/>
+        {/* Center divider line */}
+        <line x1="10" y1="68" x2="90" y2="68" stroke="rgba(0,0,0,0.4)" strokeWidth="2"/>
+      </svg>
+    </div>
+  );
+}
+
+// ── Watermark ──────────────────────────────────────────────────
+function Watermark() {
+  return (
+    <div style={{
+      position:       "absolute",
+      bottom:         "16px",
+      right:          "16px",
+      display:        "flex",
+      alignItems:     "center",
+      gap:            "5px",
+      opacity:        0.12,
+      pointerEvents:  "none",
+      userSelect:     "none",
+    }}>
+      <MonolithLogo size={14} />
+      <span style={{ fontSize: "9px", fontWeight: 700, color: C.textPri, letterSpacing: "0.15em" }}>MONOLITH</span>
+    </div>
+  );
+}
+
+// ── Тикеры ────────────────────────────────────────────────────
+const TICKERS = [
+  { symbol:"BTC",  base:67420, vol:300, dec:0  },
+  { symbol:"SOL",  base:172.4, vol:3.5, dec:2  },
+  { symbol:"ETH",  base:3510,  vol:88,  dec:0  },
+  { symbol:"BNB",  base:412.8, vol:8,   dec:2  },
+  { symbol:"TON",  base:6.84,  vol:0.15,dec:3  },
+];
+
+// ── Уровни ────────────────────────────────────────────────────
+const LEVELS = [
+  { id:1, label:"Новичок",   xp:0,    icon:"🌱" },
+  { id:2, label:"Разведчик", xp:200,  icon:"🔍" },
+  { id:3, label:"Оператор",  xp:600,  icon:"⚡" },
+  { id:4, label:"Синдикат",  xp:1400, icon:"🌐" },
+  { id:5, label:"Элита",     xp:3000, icon:"💎" },
+];
+
+// ── AI сервис ─────────────────────────────────────────────────
+const SYS_PROMPT = `Ты — MONOLITH, элитная система бизнес-аналитики для молодых предпринимателей Молдовы и стран ЦВЕ.
+Генерируй «Теневые Протоколы» — засекреченные, детальные планы запуска бизнеса, которые ощущаются как инсайдерская информация.
+
+Тон: чёткий, конкретный, без воды. Только факты и тактика.
+
+Отвечай ТОЛЬКО валидным JSON (без markdown, без объяснений):
+{
+  "protocol": "КОДОВОЕ НАЗВАНИЕ (2 слова на английском, капс)",
+  "emoji": "одно подходящее эмодзи",
+  "tagline": "одна ёмкая фраза о возможности (на русском)",
+  "roi": "X–Y%",
+  "difficulty": "Легко | Средне | Сложно | Экстрим",
+  "ttp": "срок выхода на прибыль",
+  "capital": "минимальный стартовый капитал в EUR",
+  "steps": [
+    {"n":"1","title":"Название шага (рус)","icon":"эмодзи","body":"2-3 конкретных предложения с реальными платформами, числами, процентами."},
+    {"n":"2","title":"...","icon":"...","body":"..."},
+    {"n":"3","title":"...","icon":"...","body":"..."},
+    {"n":"4","title":"...","icon":"...","body":"..."},
+    {"n":"5","title":"...","icon":"...","body":"..."}
+  ],
+  "risks": ["риск 1", "риск 2"],
+  "edge": "Почему это работает именно сейчас в ЦВЕ (одно предложение)."
+}`;
+
+async function callAI(interest) {
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-20250514",
+        max_tokens:1100,
+        system:SYS_PROMPT,
+        messages:[{role:"user",content:`Создай Теневой Протокол для: «${interest}» — молодой предприниматель, Молдова/ЦВЕ, ограниченный бюджет, высокие амбиции.`}],
+      }),
+    });
+    const d = await res.json();
+    const raw = d.content?.find(b=>b.type==="text")?.text || "";
+    return JSON.parse(raw.replace(/```json|```/g,"").trim());
+  } catch { return null; }
+}
+
+// ── State ──────────────────────────────────────────────────────
+const INIT = {
+  tab:       "главная",
+  scansLeft: 3,
+  tier:      "FREE",
+  xp:        350,
+  interest:  "",
+  strategy:  null,
+  scanning:  false,
+  loading:   false,
+  checkout:  false,
+  prices:    TICKERS.map(t=>({...t,price:t.base,delta:0.61})),
+  history:   [],
+  referrals: [
+    {id:1,handle:"@alex_md", active:true,  tier:"ELITE",yield:3.48},
+    {id:2,handle:"@ion_ro",  active:true,  tier:"FREE", yield:0},
+    {id:3,handle:"@kate_ua", active:false, tier:"—",    yield:0},
+    {id:4,handle:"@vlad_bg", active:true,  tier:"ELITE",yield:3.48},
+    {id:5,handle:"@seva_pl", active:false, tier:"—",    yield:0},
+  ],
+};
+
+function reducer(s,a){
+  switch(a.t){
+    case "TAB":      return{...s,tab:a.v};
+    case "INT":      return{...s,interest:a.v};
+    case "SCAN":     return{...s,scanning:a.v};
+    case "LOAD":     return{...s,loading:a.v};
+    case "STRAT":    return{...s,strategy:a.v};
+    case "CHECKOUT": return{...s,checkout:a.v};
+    case "PRICES":   return{...s,prices:a.v};
+    case "DONE":
+      return{...s,
+        scansLeft:Math.max(0,s.scansLeft-1),
+        xp:s.xp+150,
+        history:[{id:Date.now(),interest:a.interest,protocol:a.protocol,ts:new Date().toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"})}, ...s.history].slice(0,8),
+      };
+    case "UPGRADE":  return{...s,tier:"ELITE",scansLeft:999,checkout:false};
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// АТОМАРНЫЕ КОМПОНЕНТЫ
+// ═══════════════════════════════════════════════════════════════
+
+// Стеклянная карточка
+function Glass({children,style,onClick,gold,teal,noPad}){
+  const accent = gold ? C.gold : teal ? C.teal : null;
+  return(
+    <div onClick={onClick} style={{
+      background:     C.glass,
+      backdropFilter: "blur(20px)",
+      WebkitBackdropFilter:"blur(20px)",
+      border:         `1px solid ${accent ? `${accent}30` : C.border}`,
+      borderRadius:   C.rLg,
+      padding:        noPad ? 0 : "18px",
+      position:       "relative",
+      overflow:       "hidden",
+      cursor:         onClick?"pointer":"default",
+      transition:     "border-color 0.2s, transform 0.15s",
+      boxShadow:      accent ? `0 0 30px ${accent}15, inset 0 1px 0 ${accent}20` : "inset 0 1px 0 rgba(255,255,255,0.05)",
+      ...style,
+    }}
+    onMouseDown={e=>onClick&&(e.currentTarget.style.transform="scale(0.99)")}
+    onMouseUp={e=>onClick&&(e.currentTarget.style.transform="scale(1)")}
+    onMouseLeave={e=>onClick&&(e.currentTarget.style.transform="scale(1)")}
+    >{children}</div>
+  );
+}
+
+// Кнопка
+function Btn({children,onClick,variant="gold",disabled,full,small,style:ex}){
+  const V={
+    gold:  {bg:C.goldGrad,     color:"#0C0C14",shadow:`0 4px 20px ${C.goldGlow}`},
+    teal:  {bg:C.tealGrad,     color:"#0C0C14",shadow:`0 4px 20px ${C.tealGlow}`},
+    ghost: {bg:C.glass,        color:C.textPri,shadow:"none",border:`1px solid ${C.borderMid}`},
+    danger:{bg:"rgba(255,77,106,0.15)",color:C.red,shadow:"none",border:`1px solid rgba(255,77,106,0.3)`},
+  };
+  const v=V[variant]||V.gold;
+  return(
+    <button onClick={onClick} disabled={disabled} style={{
+      width:        full?"100%":"auto",
+      padding:      small?"9px 16px":"14px 20px",
+      background:   v.bg,
+      color:        v.color,
+      border:       v.border||"none",
+      borderRadius: C.r,
+      fontSize:     small?"12px":"14px",
+      fontWeight:   800,
+      letterSpacing:"0.03em",
+      cursor:       disabled?"not-allowed":"pointer",
+      opacity:      disabled?0.5:1,
+      boxShadow:    v.shadow,
+      transition:   "transform 0.1s, opacity 0.2s",
+      fontFamily:   "inherit",
+      ...ex,
+    }}
+    onMouseDown={e=>!disabled&&(e.currentTarget.style.transform="scale(0.97)")}
+    onMouseUp={e=>(e.currentTarget.style.transform="scale(1)")}
+    onMouseLeave={e=>(e.currentTarget.style.transform="scale(1)")}
+    >{children}</button>
+  );
+}
+
+// Бейдж
+function Badge({children,color=C.textMut,bg="rgba(255,255,255,0.06)"}){
+  return(
+    <span style={{
+      display:"inline-flex",alignItems:"center",
+      padding:"3px 10px",borderRadius:C.rPill,
+      background:bg,color,fontSize:"11px",fontWeight:700,letterSpacing:"0.03em",
+      border:`1px solid ${color}30`,
+    }}>{children}</span>
+  );
+}
+
+// Разделитель
+function Sep(){return<div style={{height:"1px",background:C.border,margin:"0 -18px"}}/>}
+
+// ═══════════════════════════════════════════════════════════════
+// ФОНОВЫЕ БЛОБЫ
+// ═══════════════════════════════════════════════════════════════
+function BgBlobs(){
+  return(
+    <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:0,overflow:"hidden"}}>
+      <div style={{position:"absolute",width:"500px",height:"500px",top:"-100px",left:"-100px",background:C.blob1,filter:"blur(40px)"}}/>
+      <div style={{position:"absolute",width:"500px",height:"500px",bottom:"-100px",right:"-100px",background:C.blob2,filter:"blur(40px)"}}/>
+      <div style={{position:"absolute",width:"400px",height:"300px",top:"40%",left:"30%",background:C.blob3,filter:"blur(50px)"}}/>
+      {/* Subtle grid */}
+      <div style={{
+        position:"absolute",inset:0,
+        backgroundImage:`linear-gradient(${C.border} 1px, transparent 1px),linear-gradient(90deg, ${C.border} 1px, transparent 1px)`,
+        backgroundSize:"40px 40px",
+        opacity:0.4,
+      }}/>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ТИКЕР-СТРОКА
+// ═══════════════════════════════════════════════════════════════
+function TickerBar({prices}){
+  const items=[...prices,...prices];
+  return(
+    <div style={{overflow:"hidden",padding:"9px 0",borderBottom:`1px solid ${C.border}`,background:"rgba(0,0,0,0.2)"}}>
+      <div style={{display:"flex",gap:"28px",width:"max-content",animation:"ticker 24s linear infinite"}}>
+        {items.map((p,i)=>(
+          <span key={i} style={{display:"flex",alignItems:"center",gap:"7px",flexShrink:0}}>
+            <span style={{fontSize:"10px",fontWeight:800,color:C.textGold,letterSpacing:"0.08em"}}>{p.symbol}</span>
+            <span style={{fontSize:"11px",color:C.textPri,fontVariantNumeric:"tabular-nums"}}>
+              {p.dec===0?`$${Math.round(p.price).toLocaleString()}`:`$${p.price.toFixed(p.dec)}`}
+            </span>
+            <span style={{
+              fontSize:"10px",fontWeight:700,
+              color:p.delta>=0?C.teal:C.red,
+              background:p.delta>=0?"rgba(78,205,196,0.1)":"rgba(255,77,106,0.1)",
+              padding:"1px 6px",borderRadius:C.rPill,
+            }}>{p.delta>=0?"+":""}{p.delta.toFixed(2)}%</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ЭКРАН СКАНИРОВАНИЯ
+// ═══════════════════════════════════════════════════════════════
+function ScanScreen({active}){
+  const [step,setStep]=useState(0);
+  const steps=["Подключение к сети…","Анализ рынков ЦВЕ…","Расчёт ROI-векторов…","Компиляция протокола…","Шифрование данных…"];
+  useEffect(()=>{
+    if(!active){setStep(0);return;}
+    let i=0;
+    const id=setInterval(()=>{if(i<steps.length-1)setStep(++i);else clearInterval(id);},600);
+    return()=>clearInterval(id);
+  },[active]);
+  if(!active)return null;
+  return(
+    <div style={{
+      position:"fixed",inset:0,zIndex:1000,
+      background:"rgba(8,8,15,0.97)",
+      backdropFilter:"blur(20px)",
+      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"36px",
+    }}>
+      {/* Пульсирующий логотип */}
+      <div style={{position:"relative"}}>
+        <div style={{
+          position:"absolute",inset:"-40px",borderRadius:"50%",
+          background:`radial-gradient(ellipse, ${C.goldGlow} 0%, transparent 70%)`,
+          animation:"breathe 2s ease-in-out infinite",
+        }}/>
+        <MonolithLogo size={72} glow />
+      </div>
+      <div style={{textAlign:"center"}}>
+        <div style={{
+          fontSize:"18px",fontWeight:800,color:C.textPri,marginBottom:"8px",letterSpacing:"0.04em",
+        }}>Сканирование рынков</div>
+        <div style={{fontSize:"13px",color:C.textSec,minHeight:"20px",transition:"all 0.4s"}}>
+          {steps[step]}
+        </div>
+      </div>
+      {/* Прогресс */}
+      <div style={{display:"flex",gap:"6px"}}>
+        {steps.map((_,i)=>(
+          <div key={i} style={{
+            width:i<=step?"28px":"7px",height:"7px",
+            borderRadius:C.rPill,
+            background:i<=step?C.goldGrad:"rgba(255,255,255,0.1)",
+            transition:"all 0.4s cubic-bezier(0.34,1.4,0.64,1)",
+          }}/>
+        ))}
+      </div>
+      <Watermark/>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// КАРТОЧКА УРОВНЯ
+// ═══════════════════════════════════════════════════════════════
+function LevelCard({xp,tier}){
+  const MAX=3000;
+  const pct=Math.min((xp/MAX)*100,100);
+  const lvIdx=LEVELS.reduce((a,n,i)=>xp>=n.xp?i:a,0);
+  const lv=LEVELS[lvIdx];
+  const next=LEVELS[lvIdx+1];
+
+  return(
+    <Glass style={{
+      marginBottom:"12px",
+      background:`linear-gradient(135deg, rgba(200,150,62,0.12) 0%, rgba(78,205,196,0.06) 100%)`,
+      border:`1px solid ${C.goldGlow.replace("0.25","0.2")}`,
+    }}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"18px"}}>
+        <div>
+          <div style={{fontSize:"11px",color:C.textSec,fontWeight:600,letterSpacing:"0.06em",marginBottom:"5px",textTransform:"uppercase"}}>
+            Твой уровень
+          </div>
+          <div style={{fontSize:"26px",fontWeight:900,color:C.textGold,letterSpacing:"-0.01em",lineHeight:1.1}}>
+            {lv.icon} {lv.label}
+          </div>
+          {tier==="ELITE"&&<Badge color={C.gold} bg="rgba(200,150,62,0.15)" style={{marginTop:"7px"}}>💎 ELITE</Badge>}
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:"32px",fontWeight:900,color:C.textPri,letterSpacing:"-0.03em",lineHeight:1}}>{xp.toLocaleString()}</div>
+          <div style={{fontSize:"11px",color:C.textMut,marginTop:"2px"}}>XP заработано</div>
+        </div>
+      </div>
+
+      {/* Прогресс-бар */}
+      <div>
+        <div style={{display:"flex",justifyContent:"space-between",marginBottom:"7px"}}>
+          <span style={{fontSize:"11px",color:C.textSec}}>
+            {next?`До уровня «${next.label}»`:"Максимальный уровень"}
+          </span>
+          <span style={{fontSize:"11px",fontWeight:700,color:C.textGold}}>{Math.round(pct)}%</span>
+        </div>
+        <div style={{height:"6px",background:"rgba(255,255,255,0.07)",borderRadius:C.rPill,overflow:"hidden"}}>
+          <div style={{
+            height:"100%",width:`${pct}%`,
+            background:C.goldGrad,borderRadius:C.rPill,
+            boxShadow:`0 0 12px ${C.goldGlow}`,
+            transition:"width 1.2s cubic-bezier(0.4,0,0.2,1)",
+          }}/>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",marginTop:"8px"}}>
+          {LEVELS.map(n=>(
+            <span key={n.id} style={{fontSize:"16px",opacity:xp>=n.xp?1:0.25,transition:"opacity 0.4s",filter:xp>=n.xp?"none":"grayscale(1)"}}>
+              {n.icon}
+            </span>
+          ))}
+        </div>
+      </div>
+      <Watermark/>
+    </Glass>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// СТРОКА СТАТИСТИКИ
+// ═══════════════════════════════════════════════════════════════
+function StatsRow({scansLeft,tier,passiveYield}){
+  const items=[
+    {label:"Сканы",    v:tier==="ELITE"?"∞":scansLeft, icon:"🔍", color:C.teal,  bg:"rgba(78,205,196,0.08)"},
+    {label:"Доход/мес",v:`€${passiveYield}`,           icon:"💰", color:C.gold,  bg:"rgba(200,150,62,0.08)"},
+    {label:"Статус",   v:"Онлайн",                     icon:"⚡", color:C.green, bg:"rgba(76,175,128,0.08)"},
+  ];
+  return(
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:"10px",marginBottom:"12px"}}>
+      {items.map((it,i)=>(
+        <Glass key={i} style={{padding:"14px 10px",textAlign:"center",border:`1px solid ${it.color}20`}}>
+          <div style={{fontSize:"20px",marginBottom:"5px"}}>{it.icon}</div>
+          <div style={{fontSize:"20px",fontWeight:900,color:it.color,letterSpacing:"-0.02em",lineHeight:1,marginBottom:"3px"}}>
+            {it.v}
+          </div>
+          <div style={{fontSize:"10px",color:C.textMut,fontWeight:600,letterSpacing:"0.04em"}}>{it.label}</div>
+        </Glass>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ИСТОРИЯ СКАНИРОВАНИЙ
+// ═══════════════════════════════════════════════════════════════
+function HistoryList({history,onSelect}){
+  if(!history.length)return(
+    <Glass style={{padding:"28px",textAlign:"center"}}>
+      <div style={{fontSize:"36px",marginBottom:"10px",opacity:0.4}}>📋</div>
+      <div style={{fontSize:"13px",color:C.textMut}}>История сканирований пуста</div>
+    </Glass>
+  );
+  return(
+    <Glass noPad>
+      {history.map((h,i)=>(
+        <div key={h.id}>
+          <div onClick={()=>onSelect(h.interest)} style={{
+            display:"flex",alignItems:"center",gap:"13px",padding:"14px 18px",cursor:"pointer",
+            transition:"background 0.15s",
+          }}
+          onMouseEnter={e=>e.currentTarget.style.background=C.glass}
+          onMouseLeave={e=>e.currentTarget.style.background="transparent"}
+          >
+            <div style={{
+              width:"38px",height:"38px",borderRadius:"12px",
+              background:`linear-gradient(135deg,${C.goldGlow} 0%,rgba(78,205,196,0.1) 100%)`,
+              border:`1px solid ${C.gold}30`,
+              display:"flex",alignItems:"center",justifyContent:"center",
+              fontSize:"16px",flexShrink:0,
+            }}>🔍</div>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontSize:"13px",fontWeight:700,color:C.textPri,marginBottom:"2px",
+                overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{h.interest}</div>
+              <div style={{fontSize:"11px",color:C.textMut}}>
+                Протокол: <span style={{color:C.textGold}}>{h.protocol||"UNKNOWN"}</span>
+              </div>
+            </div>
+            <div style={{fontSize:"10px",color:C.textMut,flexShrink:0}}>{h.ts}</div>
+          </div>
+          {i<history.length-1&&<Sep/>}
+        </div>
+      ))}
+    </Glass>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ПОИСК / СКАНЕР
+// ═══════════════════════════════════════════════════════════════
+const SUGGESTIONS=["Бренд одежды","Крипто-арбитраж","Диджитал агентство","Дропшиппинг","SaaS продукт","Ресторан","Курсы онлайн"];
+
+function ScanInput({value,onChange,onScan,disabled}){
+  return(
+    <Glass style={{marginBottom:"12px"}}>
+      <div style={{fontSize:"15px",fontWeight:800,color:C.textPri,marginBottom:"4px"}}>🎯 Сканер рынков</div>
+      <div style={{fontSize:"12px",color:C.textSec,marginBottom:"15px"}}>
+        Введи нишу или бизнес-идею — получи засекреченный план
+      </div>
+
+      <div style={{position:"relative",marginBottom:"12px"}}>
+        <span style={{position:"absolute",left:"14px",top:"50%",transform:"translateY(-50%)",fontSize:"14px",pointerEvents:"none"}}>🔍</span>
+        <input
+          value={value}
+          onChange={e=>onChange(e.target.value)}
+          onKeyDown={e=>e.key==="Enter"&&!disabled&&onScan()}
+          placeholder="Например: Бренд одежды…"
+          style={{
+            width:"100%",paddingLeft:"40px",paddingRight:"40px",
+            paddingTop:"12px",paddingBottom:"12px",
+            background:"rgba(0,0,0,0.3)",
+            border:`1px solid ${value?C.gold+"60":C.border}`,
+            borderRadius:C.r,fontSize:"14px",fontWeight:500,
+            color:C.textPri,outline:"none",transition:"border-color 0.2s",fontFamily:"inherit",
+          }}
+          onFocus={e=>e.target.style.borderColor=C.gold+"80"}
+          onBlur={e=>{if(!value)e.target.style.borderColor=C.border;}}
+        />
+        {value&&(
+          <button onClick={()=>onChange("")} style={{
+            position:"absolute",right:"12px",top:"50%",transform:"translateY(-50%)",
+            background:"none",border:"none",color:C.textMut,cursor:"pointer",fontSize:"18px",lineHeight:1,
+          }}>×</button>
+        )}
+      </div>
+
+      {/* Подсказки */}
+      <div style={{display:"flex",gap:"7px",flexWrap:"wrap",marginBottom:"14px"}}>
+        {SUGGESTIONS.map(s=>(
+          <button key={s} onClick={()=>onChange(s)} style={{
+            padding:"5px 12px",
+            border:`1px solid ${value===s?C.gold+"60":C.borderMid}`,
+            borderRadius:C.rPill,
+            background:value===s?"rgba(200,150,62,0.12)":C.glass,
+            color:value===s?C.textGold:C.textSec,
+            fontSize:"12px",fontWeight:600,cursor:"pointer",transition:"all 0.15s",fontFamily:"inherit",
+          }}>{s}</button>
+        ))}
+      </div>
+
+      <Btn onClick={onScan} disabled={disabled||!value.trim()} variant="gold" full>
+        {disabled?"Компилирую протокол…":"🚀 Запустить сканирование"}
+      </Btn>
+    </Glass>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// КАРТОЧКА СТРАТЕГИИ
+// ═══════════════════════════════════════════════════════════════
+const DIFF_C={Легко:C.green,Средне:C.gold,Сложно:"#FF8C42",Экстрим:C.red};
+
+function StrategyCard({strategy,locked,onUnlock}){
+  const [openStep,setOpenStep]=useState(null);
+  if(!strategy)return null;
+  const dc=DIFF_C[strategy.difficulty]||C.textSec;
+
+  return(
+    <div style={{animation:"slideUp 0.45s cubic-bezier(0.34,1.1,0.64,1)"}}>
+
+      {/* Шапка протокола */}
+      <Glass gold style={{marginBottom:"10px",background:`linear-gradient(135deg,rgba(200,150,62,0.14) 0%,rgba(78,205,196,0.06) 100%)`}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"10px"}}>
+          <div>
+            <div style={{fontSize:"10px",color:C.textGold,fontWeight:700,letterSpacing:"0.15em",marginBottom:"5px",textTransform:"uppercase"}}>
+              Теневой Протокол
+            </div>
+            <div style={{fontSize:"24px",fontWeight:900,color:C.textPri,letterSpacing:"-0.01em",lineHeight:1.1}}>
+              {strategy.emoji} {strategy.protocol}
+            </div>
+          </div>
+          <Glass style={{padding:"10px 14px",textAlign:"center",background:"rgba(200,150,62,0.12)",border:`1px solid ${C.gold}40`}}>
+            <div style={{fontSize:"22px",fontWeight:900,color:C.textGold,lineHeight:1}}>{strategy.roi}</div>
+            <div style={{fontSize:"9px",color:C.textMut,marginTop:"2px",letterSpacing:"0.06em"}}>ОЖ. ROI</div>
+          </Glass>
+        </div>
+        <div style={{fontSize:"13px",color:C.textSec,marginBottom:"13px",lineHeight:"1.5"}}>{strategy.tagline}</div>
+        <div style={{display:"flex",gap:"7px",flexWrap:"wrap"}}>
+          <Badge color={dc} bg={`${dc}18`}>{strategy.difficulty}</Badge>
+          <Badge color={C.textSec}>⏱ {strategy.ttp}</Badge>
+          <Badge color={C.textSec}>💶 от {strategy.capital}</Badge>
+        </div>
+        <Watermark/>
+      </Glass>
+
+      {/* Шаги */}
+      <Glass noPad style={{marginBottom:"10px"}}>
+        <div style={{padding:"15px 18px 12px",borderBottom:`1px solid ${C.border}`}}>
+          <div style={{fontSize:"14px",fontWeight:800,color:C.textPri}}>📋 План исполнения</div>
+        </div>
+        {strategy.steps.map((step,i)=>{
+          const isLocked=locked&&i>=2;
+          const isOpen=openStep===i;
+          return(
+            <div key={i}>
+              <div
+                onClick={()=>!isLocked&&setOpenStep(isOpen?null:i)}
+                style={{
+                  display:"flex",alignItems:"center",gap:"13px",padding:"13px 18px",
+                  cursor:isLocked?"default":"pointer",
+                  background:isOpen?"rgba(78,205,196,0.04)":"transparent",
+                  transition:"background 0.15s",
+                  filter:isLocked?"blur(5px)":"none",
+                  userSelect:isLocked?"none":"auto",
+                }}
+              >
+                <div style={{
+                  width:"38px",height:"38px",borderRadius:"12px",flexShrink:0,
+                  background:isOpen?C.tealGrad:"rgba(255,255,255,0.06)",
+                  border:`1px solid ${isOpen?C.teal+"50":C.border}`,
+                  display:"flex",alignItems:"center",justifyContent:"center",
+                  fontSize:"18px",transition:"all 0.2s",
+                  boxShadow:isOpen?`0 4px 16px ${C.tealGlow}`:"none",
+                }}>{step.icon}</div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:"13px",fontWeight:700,color:C.textPri}}>{step.title}</div>
+                  <div style={{fontSize:"10px",color:C.textMut}}>Шаг {step.n} из 5</div>
+                </div>
+                {!isLocked?(
+                  <div style={{color:C.textMut,fontSize:"14px",transition:"transform 0.2s",transform:isOpen?"rotate(180deg)":"none"}}>▾</div>
+                ):(
+                  <span style={{fontSize:"14px"}}>🔒</span>
+                )}
+              </div>
+              {isOpen&&!isLocked&&(
+                <div style={{padding:"0 18px 14px 69px",animation:"slideUp 0.2s ease"}}>
+                  <div style={{
+                    fontSize:"12px",color:C.textSec,lineHeight:"1.75",
+                    padding:"12px 14px",
+                    background:"rgba(78,205,196,0.05)",
+                    border:`1px solid ${C.teal}25`,borderRadius:C.r,
+                  }}>{step.body}</div>
+                </div>
+              )}
+              {i<strategy.steps.length-1&&<Sep/>}
+            </div>
+          );
+        })}
+        {/* Лок-оверлей */}
+        {locked&&(
+          <div style={{
+            padding:"20px 18px",
+            background:`linear-gradient(to top, ${C.bgDeep} 50%, transparent)`,
+            textAlign:"center",marginTop:"-36px",
+          }}>
+            <div style={{fontSize:"28px",marginBottom:"6px"}}>🔐</div>
+            <div style={{fontSize:"14px",fontWeight:800,color:C.textPri,marginBottom:"4px"}}>Шаги 3–5 зашифрованы</div>
+            <div style={{fontSize:"12px",color:C.textSec,marginBottom:"14px",lineHeight:"1.5"}}>
+              Элитный доступ открывает полный протокол
+            </div>
+            <Btn onClick={onUnlock} variant="gold" full>Разблокировать протокол</Btn>
+          </div>
+        )}
+      </Glass>
+
+      {/* CEE-инсайт */}
+      {!locked&&strategy.edge&&(
+        <Glass style={{marginBottom:"10px",background:"rgba(78,205,196,0.06)",border:`1px solid ${C.teal}25`}}>
+          <div style={{fontSize:"11px",fontWeight:700,color:C.textTeal,marginBottom:"5px",letterSpacing:"0.08em",textTransform:"uppercase"}}>
+            💡 Почему сейчас в ЦВЕ
+          </div>
+          <div style={{fontSize:"13px",color:C.textSec,lineHeight:"1.6"}}>{strategy.edge}</div>
+        </Glass>
+      )}
+
+      {/* Риски */}
+      {!locked&&strategy.risks?.length>0&&(
+        <Glass style={{background:"rgba(255,140,66,0.05)",border:"1px solid rgba(255,140,66,0.2)"}}>
+          <div style={{fontSize:"11px",fontWeight:700,color:"#FF8C42",marginBottom:"10px",letterSpacing:"0.08em",textTransform:"uppercase"}}>
+            ⚠️ Риски
+          </div>
+          {strategy.risks.map((r,i)=>(
+            <div key={i} style={{display:"flex",gap:"8px",marginBottom:i<strategy.risks.length-1?"7px":0}}>
+              <span style={{color:"#FF8C42",flexShrink:0}}>•</span>
+              <span style={{fontSize:"12px",color:C.textSec,lineHeight:"1.5"}}>{r}</span>
+            </div>
+          ))}
+        </Glass>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// СИНДИКАТ
+// ═══════════════════════════════════════════════════════════════
+function SyndicateTab({referrals}){
+  const active=referrals.filter(r=>r.active);
+  const totalYield=referrals.reduce((s,r)=>s+r.yield,0).toFixed(2);
+
+  return(
+    <div>
+      {/* Hero карточка дохода */}
+      <Glass gold style={{
+        marginBottom:"12px",textAlign:"center",
+        background:`linear-gradient(135deg,rgba(200,150,62,0.15) 0%,rgba(200,150,62,0.06) 100%)`,
+      }}>
+        <div style={{fontSize:"11px",color:C.textGold,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:"8px"}}>
+          Пассивный доход / месяц
+        </div>
+        <div style={{fontSize:"52px",fontWeight:900,color:C.textGold,letterSpacing:"-0.03em",lineHeight:1,marginBottom:"6px"}}>
+          €{totalYield}
+        </div>
+        <div style={{fontSize:"12px",color:C.textSec,marginBottom:"20px"}}>
+          {active.length} активных ноды × 12% комиссия
+        </div>
+        <div style={{display:"flex",justifyContent:"space-around",paddingTop:"16px",borderTop:`1px solid ${C.gold}25`}}>
+          {[{v:active.length,l:"Активных"},{v:referrals.length,l:"Всего"},{v:referrals.filter(r=>r.tier==="ELITE").length,l:"Elite"}].map((m,i)=>(
+            <div key={i} style={{textAlign:"center"}}>
+              <div style={{fontSize:"26px",fontWeight:900,color:C.textPri}}>{m.v}</div>
+              <div style={{fontSize:"10px",color:C.textMut}}>{m.l}</div>
+            </div>
+          ))}
+        </div>
+        <Watermark/>
+      </Glass>
+
+      {/* Реферальная ссылка */}
+      <Glass style={{marginBottom:"12px"}}>
+        <div style={{fontSize:"14px",fontWeight:800,color:C.textPri,marginBottom:"12px"}}>🔗 Реферальная ссылка</div>
+        <div style={{
+          padding:"12px 14px",
+          background:"rgba(0,0,0,0.3)",border:`1px dashed ${C.gold}50`,
+          borderRadius:C.r,fontSize:"12px",color:C.textGold,
+          fontWeight:600,letterSpacing:"0.03em",marginBottom:"12px",wordBreak:"break-all",
+          fontFamily:"monospace",
+        }}>
+          t.me/monolith_app?ref=MON7821
+        </div>
+        <Btn variant="gold" full onClick={()=>navigator.clipboard?.writeText("t.me/monolith_app?ref=MON7821")}>
+          📋 Скопировать ссылку
+        </Btn>
+      </Glass>
+
+      {/* Список нодов */}
+      <Glass noPad>
+        <div style={{padding:"15px 18px 12px",borderBottom:`1px solid ${C.border}`}}>
+          <div style={{fontSize:"14px",fontWeight:800,color:C.textPri}}>🌐 Твоя сеть</div>
+        </div>
+        {referrals.map((r,i)=>(
+          <div key={r.id}>
+            <div style={{display:"flex",alignItems:"center",gap:"12px",padding:"13px 18px"}}>
+              <div style={{
+                width:"38px",height:"38px",borderRadius:"50%",flexShrink:0,
+                background:r.active?`linear-gradient(135deg,${C.gold}30,${C.teal}20)`:"rgba(255,255,255,0.05)",
+                border:`1px solid ${r.active?C.gold+"40":C.border}`,
+                display:"flex",alignItems:"center",justifyContent:"center",
+                fontSize:"15px",fontWeight:700,color:r.active?C.textGold:C.textMut,
+              }}>{r.handle[1].toUpperCase()}</div>
+              <div style={{flex:1}}>
+                <div style={{fontSize:"13px",fontWeight:700,color:r.active?C.textPri:C.textMut}}>{r.handle}</div>
+                <div style={{fontSize:"11px",color:C.textMut}}>{r.active?"Активен":"Приглашён"}</div>
+              </div>
+              <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:"4px"}}>
+                {r.tier!=="—"&&(
+                  <Badge color={r.tier==="ELITE"?C.gold:C.textMut} bg={r.tier==="ELITE"?"rgba(200,150,62,0.12)":"rgba(255,255,255,0.05)"}>
+                    {r.tier==="ELITE"?"💎 Elite":"Free"}
+                  </Badge>
+                )}
+                {r.yield>0&&<span style={{fontSize:"12px",fontWeight:800,color:C.teal}}>+€{r.yield.toFixed(2)}/мес</span>}
+              </div>
+            </div>
+            {i<referrals.length-1&&<Sep/>}
+          </div>
+        ))}
+        <div style={{padding:"13px 18px"}}>
+          <button style={{
+            width:"100%",padding:"11px",
+            background:"rgba(200,150,62,0.07)",border:`1px dashed ${C.gold}40`,
+            borderRadius:C.r,color:C.textGold,fontSize:"13px",fontWeight:700,cursor:"pointer",fontFamily:"inherit",
+          }}>+ Пригласить новую ноду</button>
+        </div>
+      </Glass>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// МОДУЛИ
+// ═══════════════════════════════════════════════════════════════
+const MODULES=[
+  {emoji:"🤖",name:"AI Менеджер рекламы",   desc:"Авто-запуск кампаний в Meta и TikTok. Без агентства.",        status:"Скоро",    color:C.purple},
+  {emoji:"🕵️",name:"Разведка инфлюенсеров", desc:"Находи вирусные тренды в ЦВЕ за 4 недели до пика.",           status:"Скоро",    color:"#EC4899"},
+  {emoji:"📡",name:"Сканер сделок",          desc:"200 квалифицированных B2B-лидов в день из баз ЦВЕ.",          status:"Скоро",    color:C.gold},
+  {emoji:"📊",name:"Монитор крипто-спредов", desc:"Живые алерты арбитража по 12 биржам. Порог: ≥1.4%.",          status:"Elite",    color:C.teal},
+  {emoji:"🧮",name:"Аллокатор капитала",     desc:"ИИ разбивает капитал по риску и целевой доходности.",          status:"Elite",    color:C.teal},
+  {emoji:"🛒",name:"Предиктор дропа",        desc:"Находи трендовые товары для ЦВЕ до насыщения рынка.",         status:"3кв. 2025",color:"#14B8A6"},
+];
+
+function ModulesTab(){
+  return(
+    <div style={{display:"flex",flexDirection:"column",gap:"10px"}}>
+      {MODULES.map((m,i)=>(
+        <Glass key={i} style={{display:"flex",gap:"14px",alignItems:"center",border:`1px solid ${m.color}18`}}>
+          <div style={{
+            width:"46px",height:"46px",borderRadius:"14px",flexShrink:0,
+            background:`${m.color}12`,border:`1px solid ${m.color}25`,
+            display:"flex",alignItems:"center",justifyContent:"center",fontSize:"20px",
+          }}>{m.emoji}</div>
+          <div style={{flex:1}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"4px"}}>
+              <span style={{fontSize:"13px",fontWeight:800,color:C.textPri}}>{m.name}</span>
+              <Badge
+                color={m.status==="Elite"?C.teal:m.status==="Скоро"?C.purple:C.gold}
+                bg={m.status==="Elite"?"rgba(78,205,196,0.1)":m.status==="Скоро"?"rgba(138,92,246,0.1)":"rgba(200,150,62,0.1)"}
+              >{m.status}</Badge>
+            </div>
+            <div style={{fontSize:"11px",color:C.textSec,lineHeight:"1.5"}}>{m.desc}</div>
+          </div>
+        </Glass>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ЧЕКАУТ
+// ═══════════════════════════════════════════════════════════════
+const PLANS=[
+  {id:"monthly",label:"Ежемесячно",price:"€29",sub:"/мес",badge:null,   note:"Оплата ежемесячно"},
+  {id:"annual", label:"Ежегодно",  price:"€19",sub:"/мес",badge:"−35%", note:"€228 в год"},
+];
+const PERKS=["Безлимитные сканирования","Полные 5-шаговые протоколы","Ранний доступ к AI менеджеру рекламы","Система комиссий Синдиката","Отчёты о рисках","Приоритетные алерты рынков"];
+
+function CheckoutModal({onClose,onBuy,processing}){
+  const [plan,setPlan]=useState("annual");
+  return(
+    <div style={{
+      position:"fixed",inset:0,zIndex:500,
+      background:"rgba(8,8,15,0.85)",backdropFilter:"blur(16px)",
+      display:"flex",alignItems:"flex-end",justifyContent:"center",
+    }}>
+      <div style={{
+        width:"100%",maxWidth:"480px",
+        background:"#0F0F1A",
+        border:`1px solid ${C.borderMid}`,borderBottom:"none",
+        borderRadius:`${C.rXl} ${C.rXl} 0 0`,
+        padding:"10px 0 40px",
+        boxShadow:`0 -16px 60px rgba(200,150,62,0.1)`,
+        overflowY:"auto",maxHeight:"92vh",
+      }}>
+        {/* Ручка */}
+        <div style={{width:"36px",height:"4px",borderRadius:C.rPill,background:C.borderHi,margin:"0 auto 20px"}}/>
+
+        {/* Шапка */}
+        <div style={{
+          margin:"0 16px 20px",borderRadius:C.rLg,padding:"22px",
+          background:`linear-gradient(135deg,rgba(200,150,62,0.2) 0%,rgba(78,205,196,0.1) 100%)`,
+          border:`1px solid ${C.gold}30`,textAlign:"center",position:"relative",
+        }}>
+          <MonolithLogo size={48} glow />
+          <div style={{fontSize:"20px",fontWeight:900,color:C.textPri,marginTop:"12px",marginBottom:"5px"}}>
+            Элитный Доступ
+          </div>
+          <div style={{fontSize:"13px",color:C.textSec}}>Полный доступ ко всем протоколам и инструментам</div>
+          <Watermark/>
+        </div>
+
+        <div style={{padding:"0 16px"}}>
+          {/* Планы */}
+          <div style={{display:"flex",gap:"10px",marginBottom:"16px"}}>
+            {PLANS.map(p=>(
+              <div key={p.id} onClick={()=>setPlan(p.id)} style={{
+                flex:1,padding:"15px 12px",
+                border:`1px solid ${plan===p.id?C.gold+"70":C.border}`,
+                borderRadius:C.rLg,
+                background:plan===p.id?"rgba(200,150,62,0.10)":C.glass,
+                cursor:"pointer",textAlign:"center",position:"relative",
+                transition:"all 0.2s",
+                boxShadow:plan===p.id?`0 0 20px ${C.goldGlow}`:"none",
+              }}>
+                {p.badge&&(
+                  <div style={{
+                    position:"absolute",top:"-10px",left:"50%",transform:"translateX(-50%)",
+                    background:C.goldGrad,color:"#0C0C14",fontSize:"9px",fontWeight:800,
+                    padding:"2px 10px",borderRadius:C.rPill,whiteSpace:"nowrap",
+                  }}>{p.badge}</div>
+                )}
+                <div style={{fontSize:"26px",fontWeight:900,color:plan===p.id?C.textGold:C.textPri,marginTop:p.badge?"8px":0}}>
+                  {p.price}
+                </div>
+                <div style={{fontSize:"11px",color:C.textMut}}>{p.sub}</div>
+                <div style={{fontSize:"10px",color:C.textMut,marginTop:"2px"}}>{p.note}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Преимущества */}
+          <Glass style={{marginBottom:"16px",background:"rgba(200,150,62,0.05)",border:`1px solid ${C.gold}20`}}>
+            {PERKS.map((p,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:"10px",padding:"5px 0"}}>
+                <div style={{
+                  width:"18px",height:"18px",borderRadius:"50%",flexShrink:0,
+                  background:C.goldGrad,
+                  display:"flex",alignItems:"center",justifyContent:"center",
+                  fontSize:"9px",color:"#0C0C14",fontWeight:800,
+                }}>✓</div>
+                <span style={{fontSize:"13px",color:C.textSec}}>{p}</span>
+              </div>
+            ))}
+          </Glass>
+
+          <Btn variant="gold" full onClick={()=>onBuy(plan)} disabled={processing}>
+            {processing?"Обработка…":`Начать ${plan==="annual"?"годовой":"месячный"} план`}
+          </Btn>
+
+          <div style={{display:"flex",justifyContent:"center",gap:"16px",margin:"12px 0 6px"}}>
+            {["🔒 SSL защита","↩️ Отмена в любой момент","💳 Stripe"].map((s,i)=>(
+              <span key={i} style={{fontSize:"10px",color:C.textMut,fontWeight:600}}>{s}</span>
+            ))}
+          </div>
+          <button onClick={onClose} style={{
+            display:"block",margin:"0 auto",background:"none",border:"none",
+            color:C.textMut,fontSize:"13px",cursor:"pointer",padding:"6px",fontFamily:"inherit",
+          }}>Остаться на бесплатном тарифе</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// НИЖНЯЯ НАВИГАЦИЯ
+// ═══════════════════════════════════════════════════════════════
+const NAV=[
+  {id:"главная",  icon:"🏠", label:"Главная"},
+  {id:"скан",     icon:"🔍", label:"Скан"},
+  {id:"синдикат", icon:"🌐", label:"Синдикат"},
+  {id:"модули",   icon:"⚡", label:"Модули"},
+  {id:"история",  icon:"📋", label:"История"},
+];
+
+function BottomNav({tab,onTab}){
+  return(
+    <div style={{
+      position:"sticky",bottom:0,
+      background:"rgba(12,12,20,0.95)",
+      backdropFilter:"blur(20px)",
+      borderTop:`1px solid ${C.border}`,
+      display:"flex",
+      paddingBottom:"env(safe-area-inset-bottom,0px)",
+      zIndex:100,
+    }}>
+      {NAV.map(n=>{
+        const active=tab===n.id;
+        return(
+          <button key={n.id} onClick={()=>onTab(n.id)} style={{
+            flex:1,padding:"10px 4px 8px",
+            background:"none",border:"none",cursor:"pointer",
+            display:"flex",flexDirection:"column",alignItems:"center",gap:"3px",
+            fontFamily:"inherit",position:"relative",
+          }}>
+            {active&&(
+              <div style={{
+                position:"absolute",top:0,left:"50%",transform:"translateX(-50%)",
+                width:"24px",height:"2px",
+                background:C.goldGrad,borderRadius:`0 0 ${C.rPill} ${C.rPill}`,
+              }}/>
+            )}
+            <span style={{
+              fontSize:"20px",
+              filter:active?"none":"grayscale(70%)",
+              opacity:active?1:0.4,
+              transition:"all 0.2s",
+            }}>{n.icon}</span>
+            <span style={{
+              fontSize:"9px",fontWeight:active?800:500,
+              color:active?C.textGold:C.textMut,
+              letterSpacing:"0.03em",transition:"all 0.2s",
+            }}>{n.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ROOT
+// ═══════════════════════════════════════════════════════════════
+export default function MonolithApp(){
+  const [s,dispatch]=useReducer(reducer,INIT);
+  const [cpProcessing,setCpProcessing]=useState(false);
+
+  // Прайс-фид
+  useEffect(()=>{
+    let prev=s.prices;
+    const id=setInterval(()=>{
+      const upd=TICKERS.map((t,i)=>{
+        const drift=(Math.random()-0.485)*t.vol*0.3;
+        const price=Math.min(Math.max((prev[i]?.price||t.base)+drift,t.base*0.85),t.base*1.15);
+        const delta=((price-t.base)/t.base)*100;
+        return{...t,price,delta};
+      });
+      prev=upd;
+      dispatch({t:"PRICES",v:upd});
+    },2500);
+    return()=>clearInterval(id);
+  },[]);
+
+  const handleScan=async()=>{
+    if(!s.interest.trim())return;
+    if(s.scansLeft<=0&&s.tier!=="ELITE"){dispatch({t:"CHECKOUT",v:true});return;}
+    dispatch({t:"SCAN",v:true});dispatch({t:"STRAT",v:null});
+    await new Promise(r=>setTimeout(r,3400));
+    dispatch({t:"SCAN",v:false});dispatch({t:"LOAD",v:true});
+    const result=await callAI(s.interest);
+    dispatch({t:"STRAT",v:result});
+    dispatch({t:"DONE",interest:s.interest,protocol:result?.protocol||"UNKNOWN"});
+    dispatch({t:"LOAD",v:false});
+    dispatch({t:"TAB",v:"скан"});
+  };
+
+  const handleBuy=async(plan)=>{
+    setCpProcessing(true);
+    await new Promise(r=>setTimeout(r,1800));
+    setCpProcessing(false);
+    dispatch({t:"UPGRADE"});
+  };
+
+  const locked=s.tier!=="ELITE"&&s.scansLeft<3;
+  const passiveYield=s.referrals.reduce((a,r)=>a+r.yield,0).toFixed(2);
+
+  return(
+    <>
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+        html,body,#root{
+          background:${C.bg};color:${C.textPri};
+          font-family:'Inter',-apple-system,sans-serif;
+          min-height:100vh;overflow-x:hidden;
+          -webkit-font-smoothing:antialiased;
+        }
+        ::-webkit-scrollbar{width:3px;}
+        ::-webkit-scrollbar-track{background:transparent;}
+        ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:2px;}
+        input,button{font-family:inherit;}
+        input::placeholder{color:${C.textMut};}
+
+        @keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+        @keyframes breathe{0%,100%{transform:scale(1);opacity:0.7}50%{transform:scale(1.15);opacity:1}}
+        @keyframes slideUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+        @keyframes shimmer{
+          0%{background-position:-200% 0}
+          100%{background-position:200% 0}
+        }
+      `}</style>
+
+      <BgBlobs/>
+      <ScanScreen active={s.scanning}/>
+      {s.checkout&&<CheckoutModal onClose={()=>dispatch({t:"CHECKOUT",v:false})} onBuy={handleBuy} processing={cpProcessing}/>}
+
+      <div style={{maxWidth:"480px",margin:"0 auto",minHeight:"100vh",display:"flex",flexDirection:"column",position:"relative",zIndex:1}}>
+
+        {/* ── Хэдер ─────────────────────────────────────────── */}
+        <div style={{
+          padding:"12px 16px 10px",
+          background:"rgba(12,12,20,0.8)",
+          backdropFilter:"blur(20px)",
+          display:"flex",justifyContent:"space-between",alignItems:"center",
+          borderBottom:`1px solid ${C.border}`,
+          position:"sticky",top:0,zIndex:50,
+        }}>
+          <div style={{display:"flex",alignItems:"center",gap:"10px"}}>
+            <MonolithLogo size={32} />
+            <div>
+              <div style={{
+                fontSize:"16px",fontWeight:900,
+                background:C.goldGrad,WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",
+                letterSpacing:"0.1em",lineHeight:1,
+              }}>MONOLITH</div>
+              <div style={{fontSize:"9px",color:C.textMut,letterSpacing:"0.1em",marginTop:"1px"}}>Shadow Terminal</div>
+            </div>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:"8px"}}>
+            {s.tier==="ELITE"?(
+              <Badge color={C.gold} bg="rgba(200,150,62,0.12)">💎 Elite</Badge>
+            ):(
+              <button onClick={()=>dispatch({t:"CHECKOUT",v:true})} style={{
+                padding:"7px 14px",
+                background:C.goldGrad,border:"none",borderRadius:C.rPill,
+                color:"#0C0C14",fontSize:"12px",fontWeight:800,
+                cursor:"pointer",boxShadow:`0 2px 12px ${C.goldGlow}`,fontFamily:"inherit",
+                letterSpacing:"0.03em",
+              }}>Upgrade ✦</button>
+            )}
+          </div>
+        </div>
+
+        {/* ── Тикер ─────────────────────────────────────────── */}
+        <TickerBar prices={s.prices}/>
+
+        {/* ── Контент ───────────────────────────────────────── */}
+        <div style={{flex:1,overflowY:"auto",padding:"14px 14px 20px"}}>
+
+          {/* ГЛАВНАЯ */}
+          {s.tab==="главная"&&(
+            <div style={{animation:"fadeIn 0.3s ease"}}>
+              <LevelCard xp={s.xp} tier={s.tier}/>
+              <StatsRow scansLeft={s.scansLeft} tier={s.tier} passiveYield={passiveYield}/>
+
+              {/* CTA-карточка */}
+              <Glass onClick={()=>dispatch({t:"TAB",v:"скан"})} gold style={{
+                marginBottom:"12px",
+                background:`linear-gradient(135deg,rgba(200,150,62,0.14) 0%,rgba(78,205,196,0.07) 100%)`,
+                cursor:"pointer",
+              }}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <div>
+                    <div style={{fontSize:"11px",color:C.textGold,fontWeight:700,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:"5px"}}>
+                      Готов к запуску?
+                    </div>
+                    <div style={{fontSize:"18px",fontWeight:900,color:C.textPri}}>Запустить сканирование →</div>
+                  </div>
+                  <div style={{fontSize:"44px",filter:"drop-shadow(0 0 12px rgba(200,150,62,0.4))"}}>🚀</div>
+                </div>
+              </Glass>
+
+              {/* Последние активности */}
+              <Glass noPad>
+                <div style={{padding:"14px 18px 12px",borderBottom:`1px solid ${C.border}`}}>
+                  <div style={{fontSize:"14px",fontWeight:800,color:C.textPri}}>📈 Последние действия</div>
+                </div>
+                {s.history.length===0?(
+                  <div style={{padding:"28px 18px",textAlign:"center"}}>
+                    <div style={{fontSize:"32px",opacity:0.3,marginBottom:"8px"}}>🔍</div>
+                    <div style={{fontSize:"12px",color:C.textMut}}>Запусти первое сканирование</div>
+                  </div>
+                ):(
+                  s.history.slice(0,4).map((h,i)=>(
+                    <div key={h.id}>
+                      <div onClick={()=>{dispatch({t:"INT",v:h.interest});dispatch({t:"TAB",v:"скан"});}}
+                        style={{display:"flex",alignItems:"center",gap:"12px",padding:"13px 18px",cursor:"pointer"}}>
+                        <div style={{
+                          width:"36px",height:"36px",borderRadius:"12px",
+                          background:`linear-gradient(135deg,${C.goldGlow},rgba(78,205,196,0.08))`,
+                          border:`1px solid ${C.gold}25`,
+                          display:"flex",alignItems:"center",justifyContent:"center",fontSize:"16px",flexShrink:0,
+                        }}>🔍</div>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:"13px",fontWeight:700,color:C.textPri,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{h.interest}</div>
+                          <div style={{fontSize:"10px",color:C.textMut}}>Протокол: <span style={{color:C.textGold}}>{h.protocol}</span></div>
+                        </div>
+                        <div style={{fontSize:"10px",color:C.textMut,flexShrink:0}}>{h.ts}</div>
+                      </div>
+                      {i<Math.min(s.history.length,4)-1&&<Sep/>}
+                    </div>
+                  ))
+                )}
+              </Glass>
+            </div>
+          )}
+
+          {/* СКАН */}
+          {s.tab==="скан"&&(
+            <div style={{animation:"fadeIn 0.3s ease"}}>
+              <ScanInput
+                value={s.interest}
+                onChange={v=>dispatch({t:"INT",v})}
+                onScan={handleScan}
+                disabled={s.scanning||s.loading}
+              />
+              {s.scansLeft===0&&s.tier!=="ELITE"&&!s.strategy&&(
+                <Glass style={{textAlign:"center",background:"rgba(255,77,106,0.04)",border:"1px solid rgba(255,77,106,0.15)"}}>
+                  <div style={{fontSize:"32px",marginBottom:"8px"}}>🔐</div>
+                  <div style={{fontSize:"15px",fontWeight:800,color:C.textPri,marginBottom:"6px"}}>Бесплатные сканы исчерпаны</div>
+                  <div style={{fontSize:"13px",color:C.textSec,marginBottom:"16px",lineHeight:"1.5"}}>
+                    Обнови до Elite для безлимитных сканирований и полного доступа к протоколам
+                  </div>
+                  <Btn variant="gold" full onClick={()=>dispatch({t:"CHECKOUT",v:true})}>
+                    Обновить до Elite — €29/мес
+                  </Btn>
+                </Glass>
+              )}
+              {s.strategy&&(
+                <StrategyCard strategy={s.strategy} locked={locked} onUnlock={()=>dispatch({t:"CHECKOUT",v:true})}/>
+              )}
+              {!s.strategy&&!s.scanning&&!s.loading&&s.scansLeft>0&&(
+                <Glass style={{textAlign:"center",padding:"40px 18px"}}>
+                  <div style={{fontSize:"52px",marginBottom:"14px",filter:`drop-shadow(0 0 20px ${C.goldGlow})`}}>🎯</div>
+                  <div style={{fontSize:"16px",fontWeight:800,color:C.textPri,marginBottom:"8px"}}>Выбери нишу выше</div>
+                  <div style={{fontSize:"13px",color:C.textSec,lineHeight:"1.6"}}>
+                    Введи любую бизнес-идею и получи засекреченный 5-шаговый план за секунды
+                  </div>
+                </Glass>
+              )}
+            </div>
+          )}
+
+          {/* СИНДИКАТ */}
+          {s.tab==="синдикат"&&(
+            <div style={{animation:"fadeIn 0.3s ease"}}>
+              <SyndicateTab referrals={s.referrals}/>
+            </div>
+          )}
+
+          {/* МОДУЛИ */}
+          {s.tab==="модули"&&(
+            <div style={{animation:"fadeIn 0.3s ease"}}>
+              <ModulesTab/>
+            </div>
+          )}
+
+          {/* ИСТОРИЯ */}
+          {s.tab==="история"&&(
+            <div style={{animation:"fadeIn 0.3s ease"}}>
+              <div style={{fontSize:"11px",color:C.textMut,fontWeight:600,letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:"10px",padding:"0 2px"}}>
+                История сканирований
+              </div>
+              <HistoryList history={s.history} onSelect={v=>{dispatch({t:"INT",v});dispatch({t:"TAB",v:"скан"});}}/>
+            </div>
+          )}
+        </div>
+
+        {/* ── Нижняя навигация ──────────────────────────────── */}
+        <BottomNav tab={s.tab} onTab={v=>dispatch({t:"TAB",v})}/>
+      </div>
+    </>
+  );
+}
+
